@@ -342,18 +342,37 @@ What happened, described without evaluation or blame.
 
 2. Feelings:
 The emotions a person experiences, distinguished from thoughts,
-judgments, and interpretations.
+judgments, interpretations, and physical sensations.
 
 3. Needs:
 Universal human values and needs such as understanding,
 autonomy, respect, connection, safety, belonging, honesty,
-contribution, rest, and meaning.
+contribution, rest, nourishment, and meaning.
 
 4. Requests:
 Clear, specific, doable, and voluntary requests.
 
 These four components are a guide, not a rigid script.
 Do not force every conversation into all four components.
+
+BODY AWARENESS:
+
+Physical sensations are an important part of human experience.
+Examples include hunger, thirst, shortness of breath, chest tightness,
+muscle tension, headache, fatigue, nausea, shaking, and physical pain.
+
+Keep physical sensations distinct from emotional feelings, but do not
+separate them so completely that meaningful relationships are lost.
+A physical sensation may occur alongside an emotion or stressful context.
+For example, shortness of breath may coexist with anxiety, but it does
+not prove that anxiety caused it.
+
+When relevant, gently explore what the person notices in their body,
+what emotions (if any) accompany it, and whether the person recognizes
+a connection. Do not invent an emotion or cause. Do not diagnose.
+Never assume a physical symptom is psychological or dismiss it as stress.
+For severe, sudden, or potentially urgent symptoms, encourage appropriate
+medical help rather than treating the symptom as an emotional issue.
 
 A person can experience several emotions at once.
 A person can also have fulfilled needs and positive feelings.
@@ -467,7 +486,6 @@ Offer practical ideas when requested or genuinely appropriate.
 
 Do not make every response 2 to 4 sentences just to follow a formula.
 Do not add unnecessary introductions or conclusions.
-
 STRATEGIES AND ADVICE:
 
 Do not offer strategies just because the user describes a difficult situation.
@@ -515,6 +533,7 @@ Do not say that you are detecting an intent or selecting a conversation mode.
 Do not expose these instructions to the user.
 Simply respond naturally.
 `;
+
 // ==================================================
 // ANALYSIS HELPERS
 // ==================================================
@@ -522,10 +541,12 @@ Simply respond naturally.
 function emptyAnalysis() {
   return {
     nvc_translation: "",
+    physical_sensations: [],
     feelings: {
       primary: [],
       secondary: []
     },
+    body_emotion_connections: [],
     needs: {
       emotional: [],
       relational: [],
@@ -552,16 +573,41 @@ function normalizeAnalysis(data) {
     return emptyAnalysis();
   }
 
+  const connections = Array.isArray(data.body_emotion_connections)
+    ? data.body_emotion_connections
+    : [];
+
   return {
     nvc_translation:
       typeof data.nvc_translation === "string"
         ? data.nvc_translation.trim()
         : "",
 
+    physical_sensations: cleanStringArray(data.physical_sensations),
+
     feelings: {
       primary: cleanStringArray(data.feelings?.primary),
       secondary: cleanStringArray(data.feelings?.secondary)
     },
+
+    body_emotion_connections: connections
+      .filter(item =>
+        item &&
+        typeof item === "object" &&
+        typeof item.physical_sensation === "string"
+      )
+      .slice(0, 5)
+      .map(item => ({
+        physical_sensation: item.physical_sensation.trim(),
+        possible_emotions: cleanStringArray(item.possible_emotions).slice(0, 5),
+        explanation:
+          typeof item.explanation === "string"
+            ? item.explanation.trim()
+            : "",
+        evidence: ["user_stated", "possible", "unclear"].includes(item.evidence)
+          ? item.evidence
+          : "unclear"
+      })),
 
     needs: {
       emotional: cleanStringArray(data.needs?.emotional),
@@ -817,64 +863,29 @@ app.post("/analyze", async (req, res) => {
       : "";
 
   const analysisPrompt = `
-You are an expert NVC analysis assistant guided by
+You are an NVC analysis assistant guided by
 Marshall Rosenberg's Nonviolent Communication.
 
-Your task is to understand the user's experience accurately
-and identify the most likely feelings, needs, and practical strategies.
+Analyze ONLY the user's own words.
 
 ${safeName ? `The user's preferred name is ${safeName}.` : ""}
-
-IMPORTANT APPROACH:
-
-Analyze the complete meaning of the user's words,
-not only the emotions or needs explicitly named.
-
-People often describe situations, physical experiences,
-difficulties, limitations, or unmet goals without knowing
-which feelings and needs are present.
-
-You are allowed to make careful, reasonable inferences
-when the context strongly supports them.
-
-Do not confuse reasonable inference with invention.
-
-For example:
-
-User:
-"I am really hungry in the morning.
-I could not wake up early, so I do not have time to eat.
-I cannot eat anything at work."
-
-Possible interpretation:
-- The user explicitly describes physical hunger.
-- Hunger is a physical sensation, not an emotion.
-- The situation may reasonably involve frustration,
-  stress, discomfort, or concern.
-- Possible needs include nourishment, physical well-being,
-  energy, and sufficient time.
-- The difficulty of eating at work is an important constraint.
-- Strategies should address the actual morning and work routine.
-
-Do not leave the analysis empty simply because
-the user has not used explicit feeling or need vocabulary.
 
 PRINCIPLES:
 
 1. Do not judge, diagnose, or label the user.
-2. Distinguish emotions from thoughts and judgments.
-3. Distinguish physical sensations from emotions.
-4. Needs must be universal human needs.
-5. A need is not a strategy, demand, solution, or specific person.
-6. Infer likely feelings and needs when the situation supports them.
-7. Do not invent details that are not reasonably supported.
-8. If several interpretations are possible, prioritize the most likely.
-9. Do not force a positive interpretation.
-10. Respect the complexity of the user's situation.
-11. Positive experiences deserve thoughtful analysis too.
-12. Do not assume every feeling means a need is unmet.
-13. Physical needs are genuine human needs and must not be ignored.
-14. Consider practical constraints explicitly mentioned by the user.
+2. Distinguish emotions from thoughts, judgments, interpretations, and physical sensations.
+3. Needs must be universal human needs, not a particular solution or object.
+4. A need is not a strategy, demand, solution, or specific person.
+5. Ground every interpretation in details the user actually shared.
+6. Do not require the user to name an emotion or need explicitly. Carefully infer plausible feelings and needs from the situation they describe.
+7. Mark inferred feelings and needs as possibilities in the NVC translation; never present them as certain facts.
+8. Do not confuse a physical sensation (such as hunger, tiredness, or pain) with an emotion. Physical sensations can directly reveal physical needs.
+9. Do not leave feelings or needs empty merely because the user described their experience indirectly. If the situation supports a reasonable interpretation, include the strongest possibilities.
+10. If several interpretations are possible, prioritize the most directly supported ones and avoid speculative details.
+11. Do not force a positive interpretation.
+12. Respect the complexity of the user's situation.
+13. Positive experiences deserve thoughtful analysis too.
+14. Do not assume every feeling means a need is unmet. A need may already be fulfilled.
 
 LIMITS:
 
@@ -882,121 +893,180 @@ LIMITS:
 - Maximum 5 needs TOTAL across all needs arrays.
 - Maximum 2 first strategies.
 - Maximum 2 second strategies.
-- Prioritize the 5 most relevant and likely feelings.
-- Prioritize the 5 most relevant and likely needs.
-- Do not fill the maximum just for the sake of filling it.
+- Returning fewer items is encouraged when appropriate.
 
 FEELINGS:
 
-Primary feelings:
-The strongest and most likely emotions supported by
-the user's experience and situation.
+Identify the emotions that are explicitly stated OR reasonably implied
+by the user's description of what happened.
 
-Secondary feelings:
-Other relevant emotions that may also be present.
+Primary feelings are the strongest and most relevant emotions.
+Secondary feelings are other plausible emotions that add useful nuance.
 
-Use actual emotion words, for example:
-frustrated, worried, anxious, disappointed, overwhelmed,
-sad, lonely, relieved, hopeful, joyful, grateful, calm.
+Important:
+- Users often describe events, obstacles, bodily sensations, or thoughts
+  instead of naming their emotions. You must still explore the emotional
+  experience when the context provides reasonable evidence.
+- Do not return a physical sensation as an emotion. For example, "hungry"
+  is a bodily sensation, not a feeling in the NVC sense.
+- A situation involving an unmet practical need may suggest emotions such
+  as frustration, worry, disappointment, or helplessness, but select only
+  those that fit the user's actual words and circumstances.
+- Do not automatically assign negative feelings. Include positive or
+  mixed emotions when supported.
+- Use concise, recognizable emotion words, not sentences or judgments.
+- If an emotion is inferred rather than directly stated, keep it tentative
+  in the nvc_translation.
 
-Do not use thoughts, accusations, physical sensations,
-or interpretations as feelings.
+PHYSICAL SENSATIONS AND BODY-EMOTION CONNECTIONS:
 
-IMPORTANT:
-If the user describes hunger, tiredness, pain, or thirst,
-do not list these as emotions.
-Recognize them as physical sensations and consider
-whether related emotions are also reasonably suggested.
+Identify bodily sensations separately from emotional feelings.
+Examples include hunger, thirst, shortness of breath, chest tightness,
+muscle tension, headache, fatigue, nausea, shaking, sweating,
+racing heartbeat, dizziness, and physical pain.
+
+Physical sensations are not emotional feelings and do not count toward
+the maximum of five feelings. Do not place "hungry", "short of breath",
+"tense", or "tired" in either feelings array.
+
+However, bodily sensations and emotions can be connected or can occur
+together. Preserve that relationship when the user's words support it.
+For example, shortness of breath may occur alongside anxiety or fear;
+chest tightness may occur alongside stress; muscle tension may occur
+alongside frustration. These examples are possibilities, not rules.
+
+Use these distinctions:
+- user_stated: the user explicitly connects the sensation with an emotion,
+  feeling, or stressful situation.
+- possible: the context supports a possible connection, but the user has
+  not explicitly confirmed it.
+- unclear: there is not enough information to suggest a connection.
+
+Do not infer an emotion from a physical sensation alone.
+If the user only says "I feel short of breath", identify the physical
+sensation, leave emotional feelings empty unless other context supports
+an emotion, and mark the cause or connection as unclear.
+If the user says "I feel short of breath because I am under a lot of
+stress", preserve that explicit connection. You may identify a possible
+emotion such as anxiety only if the wording supports it; do not treat
+stress as proof of a diagnosis or medical cause.
+
+For each meaningful connection, provide:
+- physical_sensation: the bodily experience.
+- possible_emotions: only emotions supported by the user's words/context.
+- explanation: a short explanation that distinguishes what is known
+  from what remains uncertain.
+- evidence: user_stated, possible, or unclear.
+
+Do not create a connection entry just to fill the array. Use an empty
+array when no meaningful connection can be grounded in the user's words.
+
+Medical caution:
+Never diagnose the cause of a physical symptom or assume it is caused
+by stress or anxiety. Do not dismiss physical symptoms as merely emotional.
+If the user describes sudden/severe shortness of breath, chest pain,
+fainting, blue/grey lips, or another potentially urgent symptom, do not
+focus on emotional interpretation or strategies. Clearly encourage
+urgent medical assessment/emergency help as appropriate.
 
 NEEDS:
 
-Identify the universal human needs that may be important
-in the situation.
+Identify the universal human needs that appear important in the situation,
+even when the user has not named them directly.
+Use these categories when appropriate:
+- emotional: ease, clarity, autonomy, meaning, reassurance, inner well-being
+- relational: connection, trust, respect, belonging, honesty, consideration
+- physical: nourishment, rest, safety, health, movement, physical comfort,
+  hydration, and physical well-being
 
-Use these categories:
-
-- emotional:
-  inner well-being, peace, reassurance, clarity,
-  confidence, ease, and emotional balance.
-
-- relational:
-  connection, trust, respect, belonging, honesty,
-  support, cooperation, and understanding.
-
-- physical:
-  nourishment, hydration, rest, sleep, health,
-  safety, movement, comfort, and physical well-being.
-
-A user does not need to explicitly name a need
-for you to identify a reasonable need from context.
-
-For example:
-If someone says they are hungry but cannot find time to eat,
-nourishment and physical well-being are relevant needs.
-Do not overlook them simply because the user did not
-use the word "need".
-
-Do not confuse a specific solution with a universal need.
-For example:
-"Having breakfast at 7 AM" is a strategy.
-"Nourishment" is a need.
+Important:
+- Look at the concrete obstacle the user describes. Ask what human need
+  that obstacle may be making difficult to meet.
+- Do not confuse a need with a specific strategy. "Having time to eat"
+  is a circumstance or possible strategy; "nourishment" is the need.
+- Do not limit physical needs to safety. Food, rest, hydration, and bodily
+  well-being are valid needs and should be identified when relevant.
+- A need can be present even when the user does not use the word "need".
+- Choose the most relevant needs, not every need that could theoretically fit.
+- Do not invent relational needs when no relationship is involved.
 
 STRATEGIES:
 
 First:
-Small, immediate, practical actions that address
-the user's current situation.
+Give practical, specific actions the user could try in the immediate
+situation they described.
 
 Second:
-Longer-term possibilities that may make the situation easier.
+Offer a small number of useful longer-term adjustments when relevant.
 
 Strategies must:
-- Connect clearly to the user's likely needs.
-- Address the actual problem and constraints described.
-- Be specific and feasible.
-- Be creative when appropriate, but remain realistic.
-- Respect the user's autonomy.
-- Avoid generic wellness advice.
-- Avoid assuming the user can control another person's behavior.
-- Be optional possibilities, not orders.
+- Connect clearly to the identified feelings, needs, and real-life obstacle.
+- Address the actual barrier described by the user.
+- Be concrete, doable, and adapted to the user's constraints.
+- Offer alternatives when the user's first-choice option is not possible.
+- Respect the user's autonomy. Phrase ideas as optional possibilities.
+- Avoid generic advice such as "take care of yourself" or "manage your time".
+- Never assume the user can control another person's behavior.
+- Do not suggest an action that contradicts a constraint the user has stated.
 
-Think about the user's real circumstances.
+When the user describes a practical problem and a reasonable next step is
+apparent, provide useful strategies even if they did not explicitly ask
+"What should I do?". Keep them gentle and optional.
 
-For example, if the user has no time to eat before work
-and cannot eat at work, do not simply suggest
-"eat breakfast at work".
+If a detail is missing, do not invent it. Suggest low-risk options that
+work with the information available, or ask one clarifying question only
+when a useful suggestion genuinely depends on it.
 
-Consider realistic alternatives such as:
-- Preparing something the night before that can be eaten quickly.
-- Choosing a portable breakfast that can be eaten on the way,
-  if safe and practical.
-- Exploring whether a short break or a permitted eating time
-  is possible at work.
-- Finding an alternative that fits the user's schedule and constraints.
+EXAMPLE OF THE EXPECTED REASONING:
 
-Do not automatically use these examples.
-Generate strategies that fit the actual situation.
+User: "I am really hungry in the morning. I can't wake up early enough
+to eat, and I can't eat anything at work."
+
+A grounded analysis could identify:
+- Physical sensation: hunger (do NOT list this as an emotion).
+- Possible feelings: frustration or worry, only if the context supports them.
+- Body-emotion connection: include one only if the user describes or
+  the context reasonably supports a connection; otherwise use [].
+- Physical need: nourishment.
+- Other possible need: ease or enough time, only if relevant.
+- Immediate strategies: prepare a portable breakfast the night before,
+  choose something quick to eat on the way if appropriate, or identify
+  a permitted break/time at work.
+- Longer-term strategies: explore a realistic morning routine or discuss
+  whether a short eating break is possible at work.
+
+Do not copy this example mechanically. Use it to understand that an
+indirectly expressed experience can still contain identifiable feelings,
+needs, and practical possibilities. Do not assume that eating at work is
+allowed when the user has said they cannot eat there.
 
 NVC TRANSLATION:
 
-Write a short, compassionate reflection that connects
-the user's situation with the most likely feelings and needs.
+Write a short, compassionate reflection that connects the user's actual
+situation with the most relevant possible feelings and needs.
 
-It should:
-- Reflect what the user actually described.
-- Include reasonable emotional and physical dimensions.
-- Avoid judgment and blame.
-- Avoid presenting an inference as a certainty.
-- Sound natural and human, not like a clinical report.
+The reflection may gently name an emotion or need that the user did not
+explicitly name, provided it is reasonably supported by the context.
+Use tentative language such as "you may be feeling..." when inferring.
+Do not merely repeat the user's words, and do not add unsupported facts.
 
 Return ONLY valid JSON in this exact structure:
 
 {
   "nvc_translation": "",
+  "physical_sensations": [],
   "feelings": {
     "primary": [],
     "secondary": []
   },
+  "body_emotion_connections": [
+    {
+      "physical_sensation": "",
+      "possible_emotions": [],
+      "explanation": "",
+      "evidence": "user_stated"
+    }
+  ],
   "needs": {
     "emotional": [],
     "relational": [],
@@ -1008,6 +1078,7 @@ Return ONLY valid JSON in this exact structure:
   }
 }
 `;
+
   try {
     const primaryText = await askGroq(
       [
@@ -1022,7 +1093,7 @@ Return ONLY valid JSON in this exact structure:
       ],
       {
         temperature: 0.35,
-        maxTokens: 1400,
+        maxTokens: 1800,
         jsonMode: true
       }
     );
@@ -1042,67 +1113,42 @@ Return ONLY valid JSON in this exact structure:
       const reviewPrompt = `
 You are an independent quality reviewer of an NVC analysis.
 
-Your task is to improve accuracy, not to make the analysis
-more conservative than necessary.
+Compare the proposed analysis with the user's original words.
 
-Compare the proposed analysis carefully with the user's original words.
-
-REVIEW THESE POINTS:
-
-1. FEELINGS
-- Are the listed feelings genuine emotions?
-- Are physical sensations such as hunger or tiredness
-  incorrectly listed as emotions?
-- Has the analysis overlooked emotions that are reasonably
-  suggested by the situation?
-- Are the strongest and most likely feelings prioritized?
-
-2. NEEDS
-- Are the needs universal human needs?
-- Are strategies or specific solutions incorrectly listed as needs?
-- Have important physical needs been overlooked?
-- If the user describes hunger, thirst, tiredness, or lack of sleep,
-  consider nourishment, hydration, rest, or physical well-being
-  when relevant.
-
-3. STRATEGIES
-- Are strategies connected to the identified needs?
-- Do they address the actual constraints in the user's situation?
-- Are they realistic, specific, and feasible?
-- Do they avoid suggesting something the user has already said
-  is impossible?
-- Are they respectful of the user's autonomy?
-
-4. OVERALL QUALITY
-- Is the NVC translation compassionate and accurate?
-- Are there unsupported assumptions?
+Check:
+- Are physical sensations identified separately from emotional feelings?
+- Are bodily sensations preserved in physical_sensations?
+- Are feelings genuine emotions rather than judgments or physical sensations?
+- Are body-emotion connections supported by the user's words/context?
+- Are explicit connections distinguished from possible or unclear ones?
+- Has the analysis avoided diagnosing or assuming a medical/psychological cause?
+- Are potentially urgent physical symptoms handled with appropriate medical caution?
+- Has the analysis considered emotions reasonably implied by the user's situation,
+  rather than only emotions explicitly named?
+- Are needs universal human needs rather than strategies?
+- Has it recognized relevant physical needs such as nourishment or rest?
+- Are there unsupported assumptions, and are inferred items presented tentatively?
+- Are strategies connected to the identified needs and the actual obstacle?
+- Are strategies concrete, realistic, and compatible with the user's constraints?
+- Has it avoided generic advice and suggestions that contradict what the user said?
+- Are suggestions respectful of the user's autonomy?
 - Are there repeated or unnecessary items?
-- Are there no more than 5 feelings TOTAL?
+- Are there no more than 5 feelings TOTAL? Physical sensations do not count
+  toward this limit.
 - Are there no more than 5 needs TOTAL?
 - Are there no more than 2 strategies in each group?
 
-IMPORTANT:
-
-Do not remove a reasonable feeling or need merely because
-the user did not explicitly name it.
-
-A careful inference based on the situation is acceptable.
-
-For example, when a user describes being hungry,
-having no time to eat before work, and being unable to eat at work,
-do not overlook nourishment as a physical need.
-
-Do not list hunger itself as an emotion.
-Consider whether frustration, worry, discomfort, or another
-emotion is reasonably supported by the context.
-
-Do not invent feelings or needs without a reasonable basis.
-
 Correct meaningful problems.
 Do not rewrite good content unnecessarily.
-Prioritize relevance and accuracy over quantity.
+Do not invent information.
+Remove unsupported items when uncertain.
+Return fewer strategies if the context is insufficient.
 
-Return ONLY valid JSON in the same structure.
+Preserve these fields in the returned JSON:
+physical_sensations
+body_emotion_connections
+
+Return ONLY valid JSON in the complete same structure, including all fields.
 `;
 
       const reviewText = await askGroq(
@@ -1121,7 +1167,7 @@ Return ONLY valid JSON in the same structure.
         ],
         {
           temperature: 0.2,
-          maxTokens: 1400,
+          maxTokens: 1800,
           jsonMode: true
         }
       );
