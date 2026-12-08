@@ -1,4 +1,3 @@
-
 <template>
   <div class="app">
 
@@ -186,6 +185,31 @@
           {{ result.nvc_translation }}
         </div>
 
+        <!-- PHYSICAL SENSATIONS -->
+        <div
+          v-if="physicalSensations.length"
+          class="analysis-section"
+        >
+          <div class="strategy-header">
+            <img
+              :src="water"
+              class="strategy-icon"
+              alt=""
+            />
+            <h3>Physical Sensations</h3>
+          </div>
+
+          <div class="tags">
+            <span
+              v-for="sensation in physicalSensations"
+              :key="sensation"
+              class="tag physical"
+            >
+              {{ sensation }}
+            </span>
+          </div>
+        </div>
+
         <!-- FEELINGS -->
         <div class="strategy-header">
           <img
@@ -214,36 +238,130 @@
           </p>
         </div>
 
-        <!-- NEEDS -->
+        <!-- BODY AND EMOTION CONNECTIONS -->
+        <div
+          v-if="bodyEmotionConnections.length"
+          class="analysis-section body-connections"
+        >
+          <div class="strategy-header">
+            <img
+              :src="feelingIndicator"
+              class="strategy-icon"
+              alt=""
+            />
+            <h3>Body &amp; Emotion Connections</h3>
+          </div>
+
+          <div
+            v-for="(connection, index) in bodyEmotionConnections"
+            :key="`${connection.physical_sensation}-${index}`"
+            class="connection-item"
+          >
+            <p class="connection-title">
+              <strong>{{ connection.physical_sensation }}</strong>
+              <span
+                v-if="connection.evidence"
+                class="connection-evidence"
+              >
+                {{ connection.evidence === 'user_stated'
+                  ? 'You described this connection'
+                  : connection.evidence === 'possible'
+                    ? 'Possible connection'
+                    : 'Connection not yet clear' }}
+              </span>
+            </p>
+
+            <p
+              v-if="connection.possible_emotions.length"
+              class="connection-emotions"
+            >
+              {{ connection.possible_emotions.join(", ") }}
+            </p>
+
+            <p
+              v-if="connection.explanation"
+              class="connection-explanation"
+            >
+              {{ connection.explanation }}
+            </p>
+          </div>
+        </div>
+                <!-- NEEDS -->
         <div class="strategy-header">
           <img
             :src="water"
             class="strategy-icon"
             alt=""
           />
-
           <h3>Essential Needs</h3>
         </div>
 
-        <div class="tags">
-          <button
-            v-for="need in needs"
-            :key="need"
-            type="button"
-            class="tag need"
-            :class="{ selected: selectedNeed === need }"
-            @click="selectNeed(need)"
-          >
-            {{ need }}
-          </button>
+        <div
+          class="need-category"
+          v-if="result?.needs?.physical?.length"
+        >
+          <h4 class="strategy-subtitle">Physical Needs</h4>
 
-          <p
-            v-if="!needs.length"
-            class="empty-analysis"
-          >
-            No clear needs identified yet.
-          </p>
+          <div class="tags">
+            <button
+              v-for="need in result.needs.physical.slice(0, 5)"
+              :key="`physical-${need}`"
+              type="button"
+              class="tag need"
+              :class="{ selected: selectedNeed === need }"
+              @click="selectNeed(need)"
+            >
+              {{ need }}
+            </button>
+          </div>
         </div>
+
+        <div
+          class="need-category"
+          v-if="result?.needs?.emotional?.length"
+        >
+          <h4 class="strategy-subtitle">Emotional Needs</h4>
+
+          <div class="tags">
+            <button
+              v-for="need in result.needs.emotional.slice(0, 5)"
+              :key="`emotional-${need}`"
+              type="button"
+              class="tag need"
+              :class="{ selected: selectedNeed === need }"
+              @click="selectNeed(need)"
+            >
+              {{ need }}
+            </button>
+          </div>
+        </div>
+
+        <div
+          class="need-category"
+          v-if="result?.needs?.relational?.length"
+        >
+          <h4 class="strategy-subtitle">Relational Needs</h4>
+
+          <div class="tags">
+            <button
+              v-for="need in result.needs.relational.slice(0, 5)"
+              :key="`relational-${need}`"
+              type="button"
+              class="tag need"
+              :class="{ selected: selectedNeed === need }"
+              @click="selectNeed(need)"
+            >
+              {{ need }}
+            </button>
+          </div>
+        </div>
+
+        <p
+          v-if="!needs.length"
+          class="empty-analysis"
+        >
+          No clear needs identified yet.
+        </p>
 
         <p
           v-if="selectedNeed"
@@ -254,32 +372,58 @@
         </p>
 
         <!-- STRATEGIES -->
-        <div class="strategy-header">
+        <div
+          v-if="immediateStrategies.length || longerTermStrategies.length"
+          class="strategy-header"
+        >
           <img
             :src="manToGuide"
             class="strategy-icon"
             alt=""
           />
-
           <h3>Possible Strategies</h3>
         </div>
 
-        <div class="tags">
-          <span
-            v-for="item in strategy"
-            :key="item"
-            class="tag strategy"
-          >
-            {{ item }}
-          </span>
+        <div
+          v-if="immediateStrategies.length"
+          class="strategy-group"
+        >
+          <h4 class="strategy-subtitle">Try now</h4>
 
-          <p
-            v-if="!strategy.length"
-            class="empty-analysis"
-          >
-            Sometimes understanding comes before taking action.
-          </p>
+          <div class="tags">
+            <span
+              v-for="(item, index) in immediateStrategies"
+              :key="`now-${index}-${item}`"
+              class="tag strategy"
+            >
+              {{ item }}
+            </span>
+          </div>
         </div>
+
+        <div
+          v-if="longerTermStrategies.length"
+          class="strategy-group"
+        >
+          <h4 class="strategy-subtitle">For later, if useful</h4>
+
+          <div class="tags">
+            <span
+              v-for="(item, index) in longerTermStrategies"
+              :key="`later-${index}-${item}`"
+              class="tag strategy"
+            >
+              {{ item }}
+            </span>
+          </div>
+        </div>
+
+        <p
+          v-if="!immediateStrategies.length && !longerTermStrategies.length"
+          class="empty-analysis"
+        >
+          Sometimes understanding comes before taking action.
+        </p>
 
         <p class="analysis-note">
           These are possibilities, not conclusions.
@@ -388,8 +532,7 @@ export default {
       showAuth: false
     };
   },
-
-  computed: {
+    computed: {
     hasChat() {
       return this.messages.length > 0;
     },
@@ -400,6 +543,12 @@ export default {
       );
     },
 
+    physicalSensations() {
+      return Array.isArray(this.result?.physical_sensations)
+        ? [...new Set(this.result.physical_sensations)].slice(0, 3)
+        : [];
+    },
+
     feelings() {
       if (!this.result?.feelings) return [];
 
@@ -407,6 +556,14 @@ export default {
         ...(this.result.feelings.primary || []),
         ...(this.result.feelings.secondary || [])
       ].slice(0, 5);
+    },
+
+    bodyEmotionConnections() {
+      return Array.isArray(this.result?.body_emotion_connections)
+        ? this.result.body_emotion_connections
+            .filter(item => item && typeof item.physical_sensation === "string")
+            .slice(0, 3)
+        : [];
     },
 
     needs() {
@@ -419,13 +576,16 @@ export default {
       ].slice(0, 5);
     },
 
-    strategy() {
-      if (!this.result?.strategy) return [];
+    immediateStrategies() {
+      return Array.isArray(this.result?.strategy?.first)
+        ? this.result.strategy.first.slice(0, 2)
+        : [];
+    },
 
-      return [
-        ...(this.result.strategy.first || []).slice(0, 2),
-        ...(this.result.strategy.second || []).slice(0, 2)
-      ].slice(0, 4);
+    longerTermStrategies() {
+      return Array.isArray(this.result?.strategy?.second)
+        ? this.result.strategy.second.slice(0, 2)
+        : [];
     }
   },
 

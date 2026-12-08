@@ -377,6 +377,32 @@ medical help rather than treating the symptom as an emotional issue.
 A person can experience several emotions at once.
 A person can also have fulfilled needs and positive feelings.
 Never assume that a difficult emotion means a need is unmet.
+
+START WITH THE SIMPLE, PRACTICAL HUMAN EXPERIENCE:
+
+Use the simplest accurate interpretation before exploring complexity.
+
+For example:
+- User says: "I am hungry."
+- Identify hunger as a physical sensation.
+- Identify nourishment as a likely physical need.
+- A practical response may be as simple as finding something available to eat,
+  such as opening the fridge and choosing a snack.
+- Do not invent sadness, frustration, anxiety, or another emotion when none
+  is supported by the user's words or context.
+
+Then expand only when the user's experience calls for it:
+- If the user describes an obstacle, consider what makes the need difficult
+  to meet and suggest a realistic action that addresses that obstacle.
+- If the user describes emotional feelings, explore those feelings and
+  possible needs without forcing a physical explanation.
+- If physical sensations and emotions appear together, preserve both and
+  distinguish confirmed connections from possible ones.
+- If several experiences are present, organize them clearly rather than
+  collapsing everything into one explanation.
+
+A practical need may have a practical strategy. Not every experience needs
+a deep emotional interpretation or a long-term self-improvement plan.
 `;
 
 const CONVERSATION_PERSONALITY = `
@@ -559,13 +585,16 @@ function emptyAnalysis() {
   };
 }
 
-function cleanStringArray(value) {
+function cleanStringArray(value, limit = Infinity) {
   if (!Array.isArray(value)) return [];
 
-  return value
+  const cleaned = value
     .filter(item => typeof item === "string")
     .map(item => item.trim())
     .filter(Boolean);
+
+  // Remove repeated items without changing the model's original order.
+  return [...new Set(cleaned)].slice(0, limit);
 }
 
 function normalizeAnalysis(data) {
@@ -583,7 +612,7 @@ function normalizeAnalysis(data) {
         ? data.nvc_translation.trim()
         : "",
 
-    physical_sensations: cleanStringArray(data.physical_sensations),
+    physical_sensations: cleanStringArray(data.physical_sensations, 3),
 
     feelings: {
       primary: cleanStringArray(data.feelings?.primary),
@@ -599,7 +628,7 @@ function normalizeAnalysis(data) {
       .slice(0, 5)
       .map(item => ({
         physical_sensation: item.physical_sensation.trim(),
-        possible_emotions: cleanStringArray(item.possible_emotions).slice(0, 5),
+        possible_emotions: cleanStringArray(item.possible_emotions, 5),
         explanation:
           typeof item.explanation === "string"
             ? item.explanation.trim()
@@ -645,26 +674,34 @@ function enforceAnalysisLimits(data) {
     5
   );
 
-  let remaining = 5;
+  // When the user has described a bodily experience, preserve a relevant
+  // physical need instead of allowing emotional/relational items to hide it.
+  const reservedPhysicalCount = result.physical_sensations.length
+    ? Math.min(2, result.needs.physical.length)
+    : 0;
 
-  result.needs.emotional = result.needs.emotional.slice(
+  const reservedPhysicalNeeds = result.needs.physical.slice(
     0,
-    remaining
+    reservedPhysicalCount
   );
 
+  let remaining = 5 - reservedPhysicalNeeds.length;
+
+  result.needs.emotional = result.needs.emotional.slice(0, remaining);
   remaining -= result.needs.emotional.length;
 
-  result.needs.relational = result.needs.relational.slice(
-    0,
-    remaining
-  );
-
+  result.needs.relational = result.needs.relational.slice(0, remaining);
   remaining -= result.needs.relational.length;
 
-  result.needs.physical = result.needs.physical.slice(
-    0,
-    remaining
+  const additionalPhysicalNeeds = result.needs.physical.slice(
+    reservedPhysicalCount,
+    reservedPhysicalCount + remaining
   );
+
+  result.needs.physical = [
+    ...reservedPhysicalNeeds,
+    ...additionalPhysicalNeeds
+  ];
 
   result.strategy.first = result.strategy.first.slice(0, 2);
   result.strategy.second = result.strategy.second.slice(0, 2);
@@ -886,9 +923,20 @@ PRINCIPLES:
 12. Respect the complexity of the user's situation.
 13. Positive experiences deserve thoughtful analysis too.
 14. Do not assume every feeling means a need is unmet. A need may already be fulfilled.
+15. Start with the simplest accurate explanation. Do not make a simple
+    practical experience unnecessarily psychological or complicated.
+16. When a user reports a clear physical sensation such as hunger, thirst,
+    or fatigue, identify the relevant physical need even if no emotion is
+    stated.
+17. When the need and a practical next step are clear, offer a simple,
+    immediate strategy. For example, hunger may call for finding an
+    available snack or meal; do not automatically turn it into a complex
+    morning-routine plan.
+18. Expand into emotional complexity only when the user's words support it.
 
 LIMITS:
 
+- Maximum 3 physical sensations.
 - Maximum 5 feelings TOTAL across both feelings arrays.
 - Maximum 5 needs TOTAL across all needs arrays.
 - Maximum 2 first strategies.
@@ -1002,6 +1050,8 @@ Offer a small number of useful longer-term adjustments when relevant.
 Strategies must:
 - Connect clearly to the identified feelings, needs, and real-life obstacle.
 - Address the actual barrier described by the user.
+- Prefer the smallest useful action that can meet the need now.
+- Do not add a long-term strategy when a simple immediate action is enough.
 - Be concrete, doable, and adapted to the user's constraints.
 - Offer alternatives when the user's first-choice option is not possible.
 - Respect the user's autonomy. Phrase ideas as optional possibilities.
@@ -1016,6 +1066,21 @@ apparent, provide useful strategies even if they did not explicitly ask
 If a detail is missing, do not invent it. Suggest low-risk options that
 work with the information available, or ask one clarifying question only
 when a useful suggestion genuinely depends on it.
+
+EXAMPLE: SIMPLE PHYSICAL NEED
+
+User: "I am hungry."
+
+A suitable concise analysis:
+- Physical sensation: hunger.
+- Physical need: nourishment.
+- Feelings: [] unless the user gives additional emotional context.
+- Immediate strategy: look in the fridge or kitchen and choose an available
+  snack or meal.
+- Longer-term strategy: [] unless the user describes a recurring obstacle.
+
+Do not invent an emotional problem when a straightforward physical need
+and practical response are sufficient.
 
 EXAMPLE OF THE EXPECTED REASONING:
 
@@ -1133,6 +1198,7 @@ Check:
 - Has it avoided generic advice and suggestions that contradict what the user said?
 - Are suggestions respectful of the user's autonomy?
 - Are there repeated or unnecessary items?
+- Are there no more than 3 physical sensations?
 - Are there no more than 5 feelings TOTAL? Physical sensations do not count
   toward this limit.
 - Are there no more than 5 needs TOTAL?
