@@ -2,14 +2,12 @@
 <template>
   <div class="app">
 
-    <!-- NAVBAR -->
     <Navbar
       :userName="userName"
       @open-auth="openAuth"
       @logout="logout"
     />
 
-    <!-- AUTH MODAL -->
     <AuthModal
       :show="showAuth"
       :mode="authMode"
@@ -18,18 +16,19 @@
       @switch-mode="authMode = $event"
     />
 
-    <!-- NAME GATE -->
+    <!-- OPTIONAL NAME -->
     <div
-      v-if="!userName && !hasIdentity && !hasChat && !showAuth"
+      v-if="!hasIdentity && !hasChat && !showAuth"
       class="name-gate"
     >
       <h3>May I know your name?</h3>
 
       <input
-        class="input-name"
         v-model="tempName"
+        class="input-name"
         placeholder="Your name (optional)"
-        @keydown.enter="saveTempName"
+        autocomplete="given-name"
+        @keydown.enter.prevent="saveTempName"
       />
 
       <div class="gate-actions">
@@ -44,19 +43,20 @@
     </div>
 
     <!-- CHAT -->
-    <div
+    <main
       v-if="viewMode === 'chat'"
       class="chat-box"
       ref="chatBox"
     >
 
-      <!-- LANDING PAGE -->
-      <div v-if="!hasChat" class="landing-center">
-
+      <div
+        v-if="!hasChat"
+        class="landing-center"
+      >
         <img
           :src="sunflower"
           class="sunflower-icon"
-          alt="sunflower"
+          alt="Sunflower"
         />
 
         <p class="landing-text">
@@ -66,67 +66,111 @@
         <p class="landing-slogan">
           Every feeling has a story waiting to be discovered.
         </p>
-
       </div>
 
-      <!-- MESSAGES -->
       <div
-        v-for="(m, i) in messages"
-        :key="i"
+        v-for="(message, index) in messages"
+        :key="index"
         class="msg-row"
       >
 
-        <!-- AI MESSAGE -->
-        <div v-if="m.role === 'assistant'" class="ai-row">
-
+        <div
+          v-if="message.role === 'assistant'"
+          class="ai-row"
+        >
           <div class="ai-input">
-
             <img
               :src="sunflower"
               class="ai-avatar"
-              alt="AI"
+              alt=""
             />
 
             <div class="ai-bubble">
-              {{ m.content }}
+              {{ message.content }}
             </div>
-
           </div>
-
         </div>
 
-        <!-- USER MESSAGE -->
-        <div v-else class="user-bubble">
-          {{ m.content }}
+        <div
+          v-else
+          class="user-bubble"
+        >
+          {{ message.content }}
         </div>
 
       </div>
 
-    </div>
+      <div
+        v-if="isSending"
+        class="ai-row"
+      >
+        <div class="ai-input">
+          <img
+            :src="sunflower"
+            class="ai-avatar"
+            alt=""
+          />
 
-    <!-- INPUT ZONE -->
-    <div
+          <div class="ai-bubble typing-indicator">
+            Listening...
+          </div>
+        </div>
+      </div>
+
+    </main>
+
+    <!-- INPUT AND ANALYSIS AREA -->
+    <section
       class="input-zone"
-      :class="{ active: hasChat }"
+      :class="{
+        active: hasChat,
+        analyzing: viewMode === 'analysis'
+      }"
     >
 
-      <div class="input-wrapper">
-
+      <!-- MESSAGE INPUT -->
+      <div
+        v-if="viewMode === 'chat'"
+        class="input-wrapper"
+      >
         <textarea
           v-model="text"
           placeholder="Write your message..."
+          rows="3"
+          :disabled="isSending"
+          aria-label="Your message"
           @keydown.enter.exact.prevent="send"
         />
 
         <button
           class="send-btn"
-          @click="send"
-          :disabled="!text.trim()"
+          type="button"
           aria-label="Send message"
+          :disabled="!text.trim() || isSending"
+          @click="send"
         >
           ➤
         </button>
+      </div>
 
+      <!-- OPTIONAL SELECTED NEED -->
+      <div
+        v-if="viewMode === 'chat' && selectedNeed"
+        class="selected-need"
+      >
+        <span>
+          Exploring:
+          <strong>{{ selectedNeed }}</strong>
+        </span>
+
+        <button
+          type="button"
+          class="clear-need"
+          aria-label="Clear selected need"
+          @click="selectedNeed = null"
+        >
+          ×
+        </button>
       </div>
 
       <!-- ANALYSIS -->
@@ -135,9 +179,15 @@
         class="analysis"
       >
 
+        <div
+          v-if="result && result.nvc_translation"
+          class="nvc-reflection"
+        >
+          {{ result.nvc_translation }}
+        </div>
+
         <!-- FEELINGS -->
         <div class="strategy-header">
-
           <img
             :src="feelingIndicator"
             class="strategy-icon"
@@ -145,24 +195,27 @@
           />
 
           <h3>Feelings</h3>
-
         </div>
 
         <div class="tags">
-
           <span
-            v-for="f in feelings"
-            :key="f"
+            v-for="feeling in feelings"
+            :key="feeling"
             class="tag"
           >
-            {{ f }}
+            {{ feeling }}
           </span>
 
+          <p
+            v-if="!feelings.length"
+            class="empty-analysis"
+          >
+            No clear feelings identified yet.
+          </p>
         </div>
 
         <!-- NEEDS -->
         <div class="strategy-header">
-
           <img
             :src="water"
             class="strategy-icon"
@@ -170,72 +223,111 @@
           />
 
           <h3>Essential Needs</h3>
-
         </div>
 
         <div class="tags">
-
-          <span
-            v-for="n in needs"
-            :key="n"
+          <button
+            v-for="need in needs"
+            :key="need"
+            type="button"
             class="tag need"
-            @click="selectNeed(n)"
+            :class="{ selected: selectedNeed === need }"
+            @click="selectNeed(need)"
           >
-            {{ n }}
-          </span>
+            {{ need }}
+          </button>
 
+          <p
+            v-if="!needs.length"
+            class="empty-analysis"
+          >
+            No clear needs identified yet.
+          </p>
         </div>
 
-        <!-- STRATEGY -->
-        <div class="strategy-header">
+        <p
+          v-if="selectedNeed"
+          class="need-hint"
+        >
+          You selected "{{ selectedNeed }}".
+          You can explore it in the conversation if you wish.
+        </p>
 
+        <!-- STRATEGIES -->
+        <div class="strategy-header">
           <img
             :src="manToGuide"
             class="strategy-icon"
             alt=""
           />
 
-          <h3>Strategy</h3>
-
+          <h3>Possible Strategies</h3>
         </div>
 
         <div class="tags">
-
           <span
-            v-for="s in strategy"
-            :key="s"
+            v-for="item in strategy"
+            :key="item"
             class="tag strategy"
           >
-            {{ s }}
+            {{ item }}
           </span>
 
+          <p
+            v-if="!strategy.length"
+            class="empty-analysis"
+          >
+            Sometimes understanding comes before taking action.
+          </p>
         </div>
+
+        <p class="analysis-note">
+          These are possibilities, not conclusions.
+          Keep what feels meaningful to you.
+        </p>
 
       </div>
 
-    </div>
+      <!-- ERRORS -->
+      <p
+        v-if="chatError"
+        class="request-error"
+        role="alert"
+      >
+        {{ chatError }}
+      </p>
+
+      <p
+        v-if="analysisError"
+        class="request-error"
+        role="alert"
+      >
+        {{ analysisError }}
+      </p>
+
+    </section>
 
     <!-- FOOTER -->
-    <div class="footer">
+    <footer class="footer">
 
       <button
-        class="footer-btn"
-        :disabled="!hasChat"
-        @click="analyze"
         v-if="viewMode === 'chat'"
+        class="footer-btn"
+        :disabled="!hasUserMessages || isSending || isAnalyzing"
+        @click="analyze"
       >
-        Analyze
+        {{ isAnalyzing ? "Analyzing..." : "Analyze" }}
       </button>
 
       <button
-        class="footer-btn secondary"
         v-if="viewMode === 'analysis'"
+        class="footer-btn secondary"
         @click="continueChat"
       >
         💬 Continue Chat
       </button>
 
-    </div>
+    </footer>
 
   </div>
 </template>
@@ -243,17 +335,18 @@
 <script>
 import axios from "axios";
 
-/* COMPONENTS */
 import AuthModal from "./AuthModal.vue";
 import Navbar from "./AppNavbar.vue";
 
-/* ASSETS */
 import sunflower from "@/assets/svg/sunflower.svg";
 import manToGuide from "@/assets/svg/man-to-guide.svg";
 import water from "@/assets/svg/water.svg";
 import feelingIndicator from "@/assets/svg/feeling-indicator.svg";
 
+const API_URL = "https://nvc-ai-assistante.onrender.com";
+
 export default {
+  name: "NVCPanel",
 
   components: {
     Navbar,
@@ -262,8 +355,6 @@ export default {
 
   data() {
     return {
-
-      /* ASSETS */
       authMode: "login",
 
       sunflower,
@@ -271,124 +362,137 @@ export default {
       water,
       feelingIndicator,
 
-      /* CHAT */
+      // Conversation
       text: "",
       messages: [],
       viewMode: "chat",
+
+      // Analysis
       result: null,
+      selectedNeed: null,
 
-      /* IDENTITY */
+      // Loading states
+      isSending: false,
+      isAnalyzing: false,
+
+      // Error messages
+      chatError: "",
+      analysisError: "",
+
+      // Identity
       hasIdentity: !!localStorage.getItem("userName"),
-
       tempName: "",
-
       userName: localStorage.getItem("userName") || "",
 
-      /* AUTH */
+      // Authentication
       showAuth: false
-
     };
   },
 
   computed: {
-
     hasChat() {
       return this.messages.length > 0;
     },
 
+    hasUserMessages() {
+      return this.messages.some(
+        message => message.role === "user"
+      );
+    },
+
     feelings() {
-      return this.result
-        ? [
-            ...(this.result.feelings?.primary || []),
-            ...(this.result.feelings?.secondary || [])
-          ]
-        : [];
+      if (!this.result?.feelings) return [];
+
+      return [
+        ...(this.result.feelings.primary || []),
+        ...(this.result.feelings.secondary || [])
+      ].slice(0, 5);
     },
 
     needs() {
-      return this.result
-        ? [
-            ...(this.result.needs?.emotional || []),
-            ...(this.result.needs?.relational || []),
-            ...(this.result.needs?.physical || [])
-          ]
-        : [];
+      if (!this.result?.needs) return [];
+
+      return [
+        ...(this.result.needs.emotional || []),
+        ...(this.result.needs.relational || []),
+        ...(this.result.needs.physical || [])
+      ].slice(0, 5);
     },
 
     strategy() {
-      return this.result
-        ? [
-            ...(this.result.strategy?.first || []),
-            ...(this.result.strategy?.second || [])
-          ]
-        : [];
-    }
+      if (!this.result?.strategy) return [];
 
+      return [
+        ...(this.result.strategy.first || []).slice(0, 2),
+        ...(this.result.strategy.second || []).slice(0, 2)
+      ].slice(0, 4);
+    }
   },
 
   methods: {
+    // ----------------------------------------------
+    // AUTHENTICATION
+    // ----------------------------------------------
 
-    /* AUTH MODAL */
     openAuth(mode = "login") {
       this.authMode = mode;
       this.showAuth = true;
     },
 
-    /* NAME GATE */
-    saveTempName() {
-
-      if (!this.tempName.trim()) return;
-
-      this.userName = this.tempName.trim();
-
-      localStorage.setItem("userName", this.userName);
-
-      this.hasIdentity = true;
-
-      this.tempName = "";
-
-    },
-
-    skipName() {
-
-      this.userName = "";
-
-      this.hasIdentity = true;
-
-    },
-
-    /* AUTH */
     setUser(name) {
-
       this.userName = name;
 
       localStorage.setItem("userName", name);
 
       this.hasIdentity = true;
-
       this.showAuth = false;
-
     },
 
     logout() {
-
       this.userName = "";
 
       localStorage.removeItem("userName");
       localStorage.removeItem("token");
 
       this.hasIdentity = false;
-
     },
 
-    /* CHAT */
+    // ----------------------------------------------
+    // OPTIONAL NAME
+    // ----------------------------------------------
+
+    saveTempName() {
+      const name = this.tempName.trim();
+
+      if (!name) {
+        this.skipName();
+        return;
+      }
+
+      this.userName = name;
+
+      localStorage.setItem("userName", name);
+
+      this.hasIdentity = true;
+      this.tempName = "";
+    },
+
+    skipName() {
+      this.userName = "";
+      this.hasIdentity = true;
+    },
+
+    // ----------------------------------------------
+    // SEND CHAT MESSAGE
+    // ----------------------------------------------
+
     async send() {
-
-      if (!this.text.trim()) return;
-
       const messageText = this.text.trim();
 
-      // Immediately hide the name gate
+      if (!messageText || this.isSending) return;
+
+      this.chatError = "";
+      this.analysisError = "";
       this.hasIdentity = true;
 
       this.messages.push({
@@ -397,105 +501,129 @@ export default {
       });
 
       this.text = "";
+      this.isSending = true;
 
       try {
-
-        const res = await axios.post(
-          "https://nvc-ai-assistante.onrender.com/chat",
+        const response = await axios.post(
+          `${API_URL}/chat`,
           {
             messages: this.messages,
-            userName: this.userName
+            userName: this.userName,
+
+            // Previous analysis is optional context.
+            analysisContext: this.result || null,
+
+            // The user's voluntary selection.
+            selectedNeed: this.selectedNeed || null
           }
         );
 
-        let reply = res.data.reply;
+        const reply = response.data?.reply;
 
-        /* EMOTIONAL NAMING LOGIC */
-        const emotionalTriggers = [
-          "feel",
-          "sad",
-          "angry",
-          "hurt",
-          "lonely"
-        ];
-
-        const isEmotional = emotionalTriggers.some(w =>
-          messageText.toLowerCase().includes(w)
-        );
-
-        if (this.userName && isEmotional) {
-          reply = `${this.userName}, ${reply}`;
+        if (typeof reply !== "string" || !reply.trim()) {
+          throw new Error("Empty AI response.");
         }
 
         this.messages.push({
           role: "assistant",
-          content: reply
+          content: reply.trim()
         });
 
       } catch (error) {
-
         console.error("Chat error:", error);
 
-        this.messages.push({
-          role: "assistant",
-          content: "I'm sorry, something went wrong. Please try again."
-        });
+        this.chatError =
+          "Your message could not be sent. Please try again.";
 
+      } finally {
+        this.isSending = false;
+        this.scrollToBottom();
       }
-
-      this.$nextTick(() => {
-
-        if (this.$refs.chatBox) {
-          this.$refs.chatBox.scrollTop =
-            this.$refs.chatBox.scrollHeight;
-        }
-
-      });
-
     },
 
-    /* ANALYSIS */
-    async analyze() {
+    // ----------------------------------------------
+    // ANALYZE USER MESSAGES ONLY
+    // ----------------------------------------------
 
-      const fullText = this.messages
-        .map(m => m.content)
-        .join(" ");
+    async analyze() {
+      if (!this.hasUserMessages || this.isAnalyzing) return;
+
+      this.chatError = "";
+      this.analysisError = "";
+      this.isAnalyzing = true;
+
+      const userText = this.messages
+        .filter(message => message.role === "user")
+        .map(message => message.content)
+        .join("\n\n");
 
       try {
-
-        const res = await axios.post(
-          "https://nvc-ai-assistante.onrender.com/analyze",
+        const response = await axios.post(
+          `${API_URL}/analyze`,
           {
-            text: fullText,
+            text: userText,
             userName: this.userName
           }
         );
 
-        this.result = res.data;
+        if (!response.data || typeof response.data !== "object") {
+          throw new Error("Invalid analysis response.");
+        }
 
+        this.result = response.data;
+        this.selectedNeed = null;
         this.viewMode = "analysis";
 
       } catch (error) {
-
         console.error("Analysis error:", error);
 
-      }
+        this.analysisError =
+          "The analysis could not be completed. Please try again.";
 
+      } finally {
+        this.isAnalyzing = false;
+      }
     },
+
+    // ----------------------------------------------
+    // RETURN TO CHAT
+    // ----------------------------------------------
 
     continueChat() {
-
       this.viewMode = "chat";
 
+      this.chatError = "";
+      this.analysisError = "";
+
+      this.$nextTick(() => {
+        this.scrollToBottom();
+      });
     },
 
-    selectNeed(n) {
+    // ----------------------------------------------
+    // SELECT A NEED
+    // ----------------------------------------------
 
-      console.log("selected need:", n);
+    selectNeed(need) {
+      this.selectedNeed =
+        this.selectedNeed === need
+          ? null
+          : need;
+    },
 
+    // ----------------------------------------------
+    // SCROLL CHAT
+    // ----------------------------------------------
+
+    scrollToBottom() {
+      this.$nextTick(() => {
+        const chatBox = this.$refs.chatBox;
+
+        if (chatBox) {
+          chatBox.scrollTop = chatBox.scrollHeight;
+        }
+      });
     }
-
   }
-
 };
 </script>
