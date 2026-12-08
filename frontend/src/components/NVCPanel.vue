@@ -311,7 +311,7 @@ logout() {
         .map(m => m.content)
         .join(" ");
 
-      const res = await axios.post("http://localhost:3000/analyze", {
+      const res = await axios.post("https://nvc-ai-assistante.onrender.com/analyze", {
         text: fullText,
         userName: this.userName
       });
