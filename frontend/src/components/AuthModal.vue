@@ -114,7 +114,7 @@ export default {
       try {
         this.loading = true;
 
-        await axios.post("http://localhost:3000/register", {
+        await axios.post("https://nvc-ai-assistante.onrender.com/register", {
           name: this.name,
           email: this.email,
           password: this.password
@@ -136,7 +136,7 @@ export default {
       try {
         this.loading = true;
 
-        const res = await axios.post("http://localhost:3000/login", {
+        const res = await axios.post("https://nvc-ai-assistante.onrender.com/login", {
           email: this.email,
           password: this.password
         });

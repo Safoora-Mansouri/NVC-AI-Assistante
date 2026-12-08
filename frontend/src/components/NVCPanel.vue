@@ -275,7 +275,7 @@ skipName() {
         content: this.text
       });
 
-      const res = await axios.post("http://localhost:3000/chat", {
+      const res = await axios.post("https://nvc-ai-assistante.onrender.com/chat", {
         messages: this.messages,
         userName: this.userName
       });
