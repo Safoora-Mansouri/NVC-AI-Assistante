@@ -1,189 +1,139 @@
-
 <template>
   <div class="app">
 
-    <!-- NAVBAR -->
-    <Navbar
-      :userName="userName"
-      @open-auth="openAuth"
-      @logout="logout"
-    />
+    <!-- ================= NAV + AUTH ================= -->
+<Navbar
+  :userName="userName"
+  @open-auth="openAuth"
+  @logout="logout"
+/>
 
-    <!-- AUTH -->
-    <AuthModal
-      :show="showAuth"
-      :mode="authMode"
-      @close="showAuth = false"
-      @logged-in="setUser"
-      @switch-mode="authMode = $event"
-    />
 
-    <!-- GUEST IDENTITY -->
-    <div v-if="!userName && !hasIdentity" class="name-gate">
-      <h3>May I know your name?</h3>
+<AuthModal
+  :show="showAuth"
+  :mode="authMode"
+  @close="showAuth = false"
+  @logged-in="setUser"
+ @switch-mode="authMode = $event"
+/>
 
-      <input
-        class="input-name"
-        v-model="tempName"
-        placeholder="Your name (optional)"
-      />
+  
+     <!-- ================= IDENTITY INPUT (GUEST USER) ================= -->
+<div v-if="!userName && !hasIdentity" class="name-gate">
 
-      <div class="gate-actions">
-        <button @click="saveTempName">Continue</button>
-        <button @click="skipName">Skip</button>
+  <h3>May i Know your name?</h3>
+
+  <input class="input-name"
+    v-model="tempName"
+    placeholder="Your name (optional)" 
+  />
+
+  <!-- buttons row -->
+  <div class="gate-actions">
+    <button @click="saveTempName">
+      Continue
+    </button>
+
+    <button @click="skipName">
+      Skip
+    </button>
+  </div>
+
+</div>
+  <!-- ================= CHAT ================= -->
+    <div class="chat-box" v-if="viewMode === 'chat'" ref="chatBox">
+
+      <div v-if="!hasChat" class="landing-center">
+        <img :src="sunflower" class="sunflower-icon" alt="sunflower" />
+        <p class="landing-text">Ready to hear you...</p>
+      </div>
+
+      <div v-for="(m, i) in messages" :key="i" class="msg-row">
+
+        <!-- AI -->
+        <div v-if="m.role === 'assistant'" class="ai-row">
+          <div class="ai-input">
+            <img :src="sunflower" class="ai-avatar" alt="AI" />
+            <div class="ai-bubble">{{ m.content }}</div>
+          </div>
+        </div>
+
+        <!-- USER -->
+        <div v-else class="user-bubble">
+          {{ m.content }}
+        </div>
+
       </div>
     </div>
 
-    <!-- MAIN CONTENT -->
-    <main class="main-content">
+    <!-- ================= INPUT ================= -->
+    <div class="input-zone" :class="{ active: hasChat }">
 
-      <!-- CHAT -->
-      <div
-        class="chat-box"
-        v-if="viewMode === 'chat'"
-        ref="chatBox"
-      >
+      <div class="input-wrapper">
+        <textarea
+          v-model="text"
+          placeholder="Write your message..."
+          @keydown.enter.prevent="send"
+        />
 
-        <!-- LANDING -->
-        <div v-if="!hasChat" class="landing-center">
-          <img
-            :src="sunflower"
-            class="sunflower-icon"
-            alt="sunflower"
-          />
-
-          <p class="landing-text">
-            Every feeling has a story waiting to be discovered
-          </p>
-        </div>
-
-        <!-- MESSAGES -->
-        <div
-          v-for="(m, i) in messages"
-          :key="i"
-          class="msg-row"
-        >
-
-          <!-- AI -->
-          <div v-if="m.role === 'assistant'" class="ai-row">
-            <div class="ai-input">
-              <img
-                :src="sunflower"
-                class="ai-avatar"
-                alt="AI"
-              />
-
-              <div class="ai-bubble">
-                {{ m.content }}
-              </div>
-            </div>
-          </div>
-
-          <!-- USER -->
-          <div v-else class="user-bubble">
-            {{ m.content }}
-          </div>
-
-        </div>
+        <button class="send-btn" @click="send" :disabled="!text.trim()">
+          ➤
+        </button>
       </div>
 
-      <!-- INPUT + ANALYSIS -->
-      <div
-  class="input-zone"
-  :class="{ active: hasChat, analyzing: viewMode === 'analysis' }"
->
+      <!-- ================= ANALYSIS ================= -->
+      <div v-if="viewMode === 'analysis'" class="analysis">
 
-        <div class="input-wrapper">
-          <textarea
-            v-model="text"
-            placeholder="Write your message..."
-            @keydown.enter.prevent="send"
-          />
+        <!-- FEELINGS -->
+            <div class="strategy-header">
+          <img :src="feelingIndicator" class="strategy-icon" />
+          <h3>Needs</h3>
+        </div>
 
-          <button
-            class="send-btn"
-            @click="send"
-            :disabled="!text.trim()"
-            aria-label="Send message"
+        <div class="tags">
+          <span v-for="f in feelings" :key="f" class="tag">
+            {{ f }}
+          </span>
+        </div>
+
+        <!-- NEEDS -->
+        
+     <div class="strategy-header">
+          <img :src="water" class="strategy-icon" />
+          <h3>Essential Needs</h3>
+        </div>
+        <div class="tags">
+          <span
+            v-for="n in needs"
+            :key="n"
+            class="tag need"
+            @click="selectNeed(n)"
           >
-            ➤
-          </button>
+            {{ n }}
+          </span>
         </div>
 
-        <!-- ANALYSIS -->
-        <div
-          v-if="viewMode === 'analysis'"
-          class="analysis"
-        >
-
-          <!-- FEELINGS -->
-          <div class="strategy-header">
-            <img
-              :src="feelingIndicator"
-              class="strategy-icon"
-              alt=""
-            />
-            <h3>Feelings</h3>
-          </div>
-
-          <div class="tags">
-            <span
-              v-for="f in feelings"
-              :key="f"
-              class="tag"
-            >
-              {{ f }}
-            </span>
-          </div>
-
-          <!-- NEEDS -->
-          <div class="strategy-header">
-            <img
-              :src="water"
-              class="strategy-icon"
-              alt=""
-            />
-            <h3>Essential Needs</h3>
-          </div>
-
-          <div class="tags">
-            <span
-              v-for="n in needs"
-              :key="n"
-              class="tag need"
-              @click="selectNeed(n)"
-            >
-              {{ n }}
-            </span>
-          </div>
-
-          <!-- STRATEGY -->
-          <div class="strategy-header">
-            <img
-              :src="manToGuide"
-              class="strategy-icon"
-              alt=""
-            />
-            <h3>Strategy</h3>
-          </div>
-
-          <div class="tags">
-            <span
-              v-for="s in strategy"
-              :key="s"
-              class="tag strategy"
-            >
-              {{ s }}
-            </span>
-          </div>
-
+        <!-- STRATEGY -->
+        <div class="strategy-header">
+          <img :src="manToGuide" class="strategy-icon" />
+          <h3>Strategy</h3>
         </div>
+
+        <div class="tags">
+          <span
+            v-for="s in strategy"
+            :key="s"
+            class="tag strategy"
+          >
+            {{ s }}
+          </span>
+        </div>
+
       </div>
+    </div>
 
-    </main>
-
-    <!-- FOOTER -->
-    <footer class="footer">
+    <!-- ================= FOOTER ================= -->
+    <div class="footer">
 
       <button
         class="footer-btn"
@@ -202,7 +152,7 @@
         💬 Continue Chat
       </button>
 
-    </footer>
+    </div>
 
   </div>
 </template>
@@ -210,9 +160,12 @@
 <script>
 import axios from "axios";
 
+/* ================= COMPONENTS ================= */
+
 import AuthModal from "./AuthModal.vue";
 import Navbar from "./AppNavbar.vue";
 
+/* ================= ASSETS ================= */
 import sunflower from "@/assets/svg/sunflower.svg";
 import manToGuide from "@/assets/svg/man-to-guide.svg";
 import water from "@/assets/svg/water.svg";
@@ -220,30 +173,33 @@ import feelingIndicator from "@/assets/svg/feeling-indicator.svg";
 
 export default {
   components: {
-    Navbar,
+   Navbar,
     AuthModal
   },
 
   data() {
     return {
-      authMode: "login",
-
+      /* assets */
+ authMode: "login",
       sunflower,
       manToGuide,
       water,
       feelingIndicator,
 
+      /* chat */
       text: "",
       messages: [],
       viewMode: "chat",
       result: null,
-
       hasIdentity: !!localStorage.getItem("userName"),
 
+      /* ================= AUTH STATE ================= */
       showAuth: false,
+
 
       userName: localStorage.getItem("userName") || "",
 
+      /* optional unused */
       tempName: "",
       animatedText: [],
       currentIndex: -1
@@ -285,65 +241,52 @@ export default {
   },
 
   methods: {
-    openAuth(mode = "login") {
-      this.authMode = mode;
-      this.showAuth = true;
-    },
-
+openAuth(mode = "login") {
+  this.authMode = mode;
+  this.showAuth = true;
+},
     saveTempName() {
-      if (!this.tempName.trim()) return;
+  if (!this.tempName.trim()) return;
 
-      this.userName = this.tempName.trim();
+  this.userName = this.tempName.trim();
+  localStorage.setItem("userName", this.userName);
 
-      localStorage.setItem("userName", this.userName);
+  this.hasIdentity = true;
+},
 
-      this.hasIdentity = true;
-    },
+skipName() {
+  this.userName = "";
+  this.hasIdentity = true; // allow chat without name
+},
 
-    skipName() {
-      this.userName = "";
-      this.hasIdentity = true;
-    },
-
+    /* ================= AUTH ================= */
     setUser(name) {
       this.userName = name;
-
       localStorage.setItem("userName", name);
-
       this.showAuth = false;
-      this.hasIdentity = true;
     },
 
+    /* ================= CHAT ================= */
     async send() {
       if (!this.text.trim()) return;
 
-      const messageText = this.text.trim();
-
       this.messages.push({
         role: "user",
-        content: messageText
+        content: this.text
       });
 
-      const res = await axios.post(
-        "https://nvc-ai-assistante.onrender.com/chat",
-        {
-          messages: this.messages,
-          userName: this.userName
-        }
-      );
+      const res = await axios.post("https://nvc-ai-assistante.onrender.com/chat", {
+        messages: this.messages,
+        userName: this.userName
+      });
 
       let reply = res.data.reply;
 
-      const emotionalTriggers = [
-        "feel",
-        "sad",
-        "angry",
-        "hurt",
-        "lonely"
-      ];
+      /* emotional naming logic */
+      const emotionalTriggers = ["feel", "sad", "angry", "hurt", "lonely"];
 
       const isEmotional = emotionalTriggers.some(w =>
-        messageText.toLowerCase().includes(w)
+        this.text.toLowerCase().includes(w)
       );
 
       if (this.userName && isEmotional) {
@@ -356,36 +299,22 @@ export default {
       });
 
       this.text = "";
-
-      this.$nextTick(() => {
-        const box = this.$refs.chatBox;
-
-        if (box) {
-          box.scrollTop = box.scrollHeight;
-        }
-      });
     },
-
-    logout() {
-      this.userName = "";
-      this.hasIdentity = true;
-
-      localStorage.removeItem("userName");
-      localStorage.removeItem("token");
-    },
-
+logout() {
+  this.userName = "";
+  localStorage.removeItem("userName");
+  localStorage.removeItem("token");
+},
+    /* ================= ANALYSIS ================= */
     async analyze() {
       const fullText = this.messages
         .map(m => m.content)
         .join(" ");
 
-      const res = await axios.post(
-        "https://nvc-ai-assistante.onrender.com/analyze",
-        {
-          text: fullText,
-          userName: this.userName
-        }
-      );
+      const res = await axios.post("https://nvc-ai-assistante.onrender.com/analyze", {
+        text: fullText,
+        userName: this.userName
+      });
 
       this.result = res.data;
       this.viewMode = "analysis";
@@ -393,14 +322,6 @@ export default {
 
     continueChat() {
       this.viewMode = "chat";
-
-      this.$nextTick(() => {
-        const box = this.$refs.chatBox;
-
-        if (box) {
-          box.scrollTop = box.scrollHeight;
-        }
-      });
     },
 
     selectNeed(n) {
