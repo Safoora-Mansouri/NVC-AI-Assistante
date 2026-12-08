@@ -1,108 +1,180 @@
+
 <template>
   <div class="app">
 
-    <!-- ================= NAV + AUTH ================= -->
-<Navbar
-  :userName="userName"
-  @open-auth="openAuth"
-  @logout="logout"
-/>
+    <!-- NAVBAR -->
+    <Navbar
+      :userName="userName"
+      @open-auth="openAuth"
+      @logout="logout"
+    />
 
+    <!-- AUTH MODAL -->
+    <AuthModal
+      :show="showAuth"
+      :mode="authMode"
+      @close="showAuth = false"
+      @logged-in="setUser"
+      @switch-mode="authMode = $event"
+    />
 
-<AuthModal
-  :show="showAuth"
-  :mode="authMode"
-  @close="showAuth = false"
-  @logged-in="setUser"
- @switch-mode="authMode = $event"
-/>
+    <!-- NAME GATE -->
+    <div
+      v-if="!userName && !hasIdentity && !hasChat && !showAuth"
+      class="name-gate"
+    >
+      <h3>May I know your name?</h3>
 
-  
-     <!-- ================= IDENTITY INPUT (GUEST USER) ================= -->
-<div v-if="!userName && !hasIdentity" class="name-gate">
+      <input
+        class="input-name"
+        v-model="tempName"
+        placeholder="Your name (optional)"
+        @keydown.enter="saveTempName"
+      />
 
-  <h3>May i Know your name?</h3>
+      <div class="gate-actions">
+        <button @click="saveTempName">
+          Continue
+        </button>
 
-  <input class="input-name"
-    v-model="tempName"
-    placeholder="Your name (optional)" 
-  />
+        <button @click="skipName">
+          Skip
+        </button>
+      </div>
+    </div>
 
-  <!-- buttons row -->
-  <div class="gate-actions">
-    <button @click="saveTempName">
-      Continue
-    </button>
+    <!-- CHAT -->
+    <div
+      v-if="viewMode === 'chat'"
+      class="chat-box"
+      ref="chatBox"
+    >
 
-    <button @click="skipName">
-      Skip
-    </button>
-  </div>
-
-</div>
-  <!-- ================= CHAT ================= -->
-    <div class="chat-box" v-if="viewMode === 'chat'" ref="chatBox">
-
+      <!-- LANDING PAGE -->
       <div v-if="!hasChat" class="landing-center">
-        <img :src="sunflower" class="sunflower-icon" alt="sunflower" />
-        <p class="landing-text">Ready to hear you...</p>
+
+        <img
+          :src="sunflower"
+          class="sunflower-icon"
+          alt="sunflower"
+        />
+
+        <p class="landing-text">
+          Ready to hear you...
+        </p>
+
+        <p class="landing-slogan">
+          Every feeling has a story waiting to be discovered.
+        </p>
+
       </div>
 
-      <div v-for="(m, i) in messages" :key="i" class="msg-row">
+      <!-- MESSAGES -->
+      <div
+        v-for="(m, i) in messages"
+        :key="i"
+        class="msg-row"
+      >
 
-        <!-- AI -->
+        <!-- AI MESSAGE -->
         <div v-if="m.role === 'assistant'" class="ai-row">
+
           <div class="ai-input">
-            <img :src="sunflower" class="ai-avatar" alt="AI" />
-            <div class="ai-bubble">{{ m.content }}</div>
+
+            <img
+              :src="sunflower"
+              class="ai-avatar"
+              alt="AI"
+            />
+
+            <div class="ai-bubble">
+              {{ m.content }}
+            </div>
+
           </div>
+
         </div>
 
-        <!-- USER -->
+        <!-- USER MESSAGE -->
         <div v-else class="user-bubble">
           {{ m.content }}
         </div>
 
       </div>
+
     </div>
 
-    <!-- ================= INPUT ================= -->
-    <div class="input-zone" :class="{ active: hasChat }">
+    <!-- INPUT ZONE -->
+    <div
+      class="input-zone"
+      :class="{ active: hasChat }"
+    >
 
       <div class="input-wrapper">
+
         <textarea
           v-model="text"
           placeholder="Write your message..."
-          @keydown.enter.prevent="send"
+          @keydown.enter.exact.prevent="send"
         />
 
-        <button class="send-btn" @click="send" :disabled="!text.trim()">
+        <button
+          class="send-btn"
+          @click="send"
+          :disabled="!text.trim()"
+          aria-label="Send message"
+        >
           ➤
         </button>
+
       </div>
 
-      <!-- ================= ANALYSIS ================= -->
-      <div v-if="viewMode === 'analysis'" class="analysis">
+      <!-- ANALYSIS -->
+      <div
+        v-if="viewMode === 'analysis'"
+        class="analysis"
+      >
 
         <!-- FEELINGS -->
-            <div class="strategy-header">
-          <img :src="feelingIndicator" class="strategy-icon" />
-          <h3>Needs</h3>
+        <div class="strategy-header">
+
+          <img
+            :src="feelingIndicator"
+            class="strategy-icon"
+            alt=""
+          />
+
+          <h3>Feelings</h3>
+
         </div>
 
         <div class="tags">
-          <span v-for="f in feelings" :key="f" class="tag">
+
+          <span
+            v-for="f in feelings"
+            :key="f"
+            class="tag"
+          >
             {{ f }}
           </span>
+
         </div>
 
         <!-- NEEDS -->
-        
-     <div class="strategy-header">
-          <img :src="water" class="strategy-icon" />
+        <div class="strategy-header">
+
+          <img
+            :src="water"
+            class="strategy-icon"
+            alt=""
+          />
+
           <h3>Essential Needs</h3>
+
         </div>
+
         <div class="tags">
+
           <span
             v-for="n in needs"
             :key="n"
@@ -111,15 +183,24 @@
           >
             {{ n }}
           </span>
+
         </div>
 
         <!-- STRATEGY -->
         <div class="strategy-header">
-          <img :src="manToGuide" class="strategy-icon" />
+
+          <img
+            :src="manToGuide"
+            class="strategy-icon"
+            alt=""
+          />
+
           <h3>Strategy</h3>
+
         </div>
 
         <div class="tags">
+
           <span
             v-for="s in strategy"
             :key="s"
@@ -127,12 +208,14 @@
           >
             {{ s }}
           </span>
+
         </div>
 
       </div>
+
     </div>
 
-    <!-- ================= FOOTER ================= -->
+    <!-- FOOTER -->
     <div class="footer">
 
       <button
@@ -160,53 +243,55 @@
 <script>
 import axios from "axios";
 
-/* ================= COMPONENTS ================= */
-
+/* COMPONENTS */
 import AuthModal from "./AuthModal.vue";
 import Navbar from "./AppNavbar.vue";
 
-/* ================= ASSETS ================= */
+/* ASSETS */
 import sunflower from "@/assets/svg/sunflower.svg";
 import manToGuide from "@/assets/svg/man-to-guide.svg";
 import water from "@/assets/svg/water.svg";
 import feelingIndicator from "@/assets/svg/feeling-indicator.svg";
 
 export default {
+
   components: {
-   Navbar,
+    Navbar,
     AuthModal
   },
 
   data() {
     return {
-      /* assets */
- authMode: "login",
+
+      /* ASSETS */
+      authMode: "login",
+
       sunflower,
       manToGuide,
       water,
       feelingIndicator,
 
-      /* chat */
+      /* CHAT */
       text: "",
       messages: [],
       viewMode: "chat",
       result: null,
+
+      /* IDENTITY */
       hasIdentity: !!localStorage.getItem("userName"),
 
-      /* ================= AUTH STATE ================= */
-      showAuth: false,
-
+      tempName: "",
 
       userName: localStorage.getItem("userName") || "",
 
-      /* optional unused */
-      tempName: "",
-      animatedText: [],
-      currentIndex: -1
+      /* AUTH */
+      showAuth: false
+
     };
   },
 
   computed: {
+
     hasChat() {
       return this.messages.length > 0;
     },
@@ -238,95 +323,179 @@ export default {
           ]
         : [];
     }
+
   },
 
   methods: {
-openAuth(mode = "login") {
-  this.authMode = mode;
-  this.showAuth = true;
-},
-    saveTempName() {
-  if (!this.tempName.trim()) return;
 
-  this.userName = this.tempName.trim();
-  localStorage.setItem("userName", this.userName);
-
-  this.hasIdentity = true;
-},
-
-skipName() {
-  this.userName = "";
-  this.hasIdentity = true; // allow chat without name
-},
-
-    /* ================= AUTH ================= */
-    setUser(name) {
-      this.userName = name;
-      localStorage.setItem("userName", name);
-      this.showAuth = false;
+    /* AUTH MODAL */
+    openAuth(mode = "login") {
+      this.authMode = mode;
+      this.showAuth = true;
     },
 
-    /* ================= CHAT ================= */
+    /* NAME GATE */
+    saveTempName() {
+
+      if (!this.tempName.trim()) return;
+
+      this.userName = this.tempName.trim();
+
+      localStorage.setItem("userName", this.userName);
+
+      this.hasIdentity = true;
+
+      this.tempName = "";
+
+    },
+
+    skipName() {
+
+      this.userName = "";
+
+      this.hasIdentity = true;
+
+    },
+
+    /* AUTH */
+    setUser(name) {
+
+      this.userName = name;
+
+      localStorage.setItem("userName", name);
+
+      this.hasIdentity = true;
+
+      this.showAuth = false;
+
+    },
+
+    logout() {
+
+      this.userName = "";
+
+      localStorage.removeItem("userName");
+      localStorage.removeItem("token");
+
+      this.hasIdentity = false;
+
+    },
+
+    /* CHAT */
     async send() {
+
       if (!this.text.trim()) return;
+
+      const messageText = this.text.trim();
+
+      // Immediately hide the name gate
+      this.hasIdentity = true;
 
       this.messages.push({
         role: "user",
-        content: this.text
-      });
-
-      const res = await axios.post("https://nvc-ai-assistante.onrender.com/chat", {
-        messages: this.messages,
-        userName: this.userName
-      });
-
-      let reply = res.data.reply;
-
-      /* emotional naming logic */
-      const emotionalTriggers = ["feel", "sad", "angry", "hurt", "lonely"];
-
-      const isEmotional = emotionalTriggers.some(w =>
-        this.text.toLowerCase().includes(w)
-      );
-
-      if (this.userName && isEmotional) {
-        reply = `${this.userName}, ${reply}`;
-      }
-
-      this.messages.push({
-        role: "assistant",
-        content: reply
+        content: messageText
       });
 
       this.text = "";
+
+      try {
+
+        const res = await axios.post(
+          "https://nvc-ai-assistante.onrender.com/chat",
+          {
+            messages: this.messages,
+            userName: this.userName
+          }
+        );
+
+        let reply = res.data.reply;
+
+        /* EMOTIONAL NAMING LOGIC */
+        const emotionalTriggers = [
+          "feel",
+          "sad",
+          "angry",
+          "hurt",
+          "lonely"
+        ];
+
+        const isEmotional = emotionalTriggers.some(w =>
+          messageText.toLowerCase().includes(w)
+        );
+
+        if (this.userName && isEmotional) {
+          reply = `${this.userName}, ${reply}`;
+        }
+
+        this.messages.push({
+          role: "assistant",
+          content: reply
+        });
+
+      } catch (error) {
+
+        console.error("Chat error:", error);
+
+        this.messages.push({
+          role: "assistant",
+          content: "I'm sorry, something went wrong. Please try again."
+        });
+
+      }
+
+      this.$nextTick(() => {
+
+        if (this.$refs.chatBox) {
+          this.$refs.chatBox.scrollTop =
+            this.$refs.chatBox.scrollHeight;
+        }
+
+      });
+
     },
-logout() {
-  this.userName = "";
-  localStorage.removeItem("userName");
-  localStorage.removeItem("token");
-},
-    /* ================= ANALYSIS ================= */
+
+    /* ANALYSIS */
     async analyze() {
+
       const fullText = this.messages
         .map(m => m.content)
         .join(" ");
 
-      const res = await axios.post("https://nvc-ai-assistante.onrender.com/analyze", {
-        text: fullText,
-        userName: this.userName
-      });
+      try {
 
-      this.result = res.data;
-      this.viewMode = "analysis";
+        const res = await axios.post(
+          "https://nvc-ai-assistante.onrender.com/analyze",
+          {
+            text: fullText,
+            userName: this.userName
+          }
+        );
+
+        this.result = res.data;
+
+        this.viewMode = "analysis";
+
+      } catch (error) {
+
+        console.error("Analysis error:", error);
+
+      }
+
     },
 
     continueChat() {
+
       this.viewMode = "chat";
+
     },
 
     selectNeed(n) {
+
       console.log("selected need:", n);
+
     }
+
   }
+
 };
 </script>
