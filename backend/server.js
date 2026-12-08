@@ -18,7 +18,8 @@ const GROQ_API_KEY = process.env.GROQ_API_KEY;
 
 const allowedOrigins = [
     "http://localhost:8080",
-    "https://nvc-ai-assistante.vercel.app"
+    "https://nvc-ai-assistante.vercel.app",
+    "https://nvc-ai-assistante-iu7xy4feh-safooras-projects-70ff6547.vercel.app"
 ];
 
 // ================= MIDDLEWARE =================
