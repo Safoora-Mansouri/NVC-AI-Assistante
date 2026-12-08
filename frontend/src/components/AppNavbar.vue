@@ -14,7 +14,7 @@
       </span>
 
       <!-- LOGIN / LOGOUT -->
-      <button
+      <!-- <button
         class="auth-btn"
         v-if="!userName"
         @click="$emit('open-auth', 'login')"
@@ -28,16 +28,16 @@
         @click="logout"
       >
         🚪 Logout
-      </button>
+      </button> -->
 
       <!-- REGISTER -->
-      <button
+      <!-- <button
         class="auth-btn register"
         v-if="!userName"
         @click="$emit('open-auth', 'register')"
       >
         ✍️ Register
-      </button>
+      </button> -->
 
     </div>
 
